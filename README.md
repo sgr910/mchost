@@ -1,6 +1,6 @@
 # MCHost
 
-Hospede um servidor de Minecraft **no seu celular Android** (ou num PC com Linux) e controle tudo por um painel com botões, sem digitar comandos.
+Hospede um servidor de Minecraft **no seu celular Android**, num **PC com Windows** ou num PC com Linux, e controle tudo por um painel com botões, sem digitar comandos.
 
 O MCHost é um app único: ele traz o Termux por baixo e um painel web (MCPanel) por cima, no estilo dos painéis de hospedagem.
 
@@ -13,6 +13,7 @@ Vá em [**Releases**](../../releases) e baixe:
 | Arquivo | Para quê |
 |---|---|
 | `MCHost-app-unico.apk` | Celular Android (arm64) |
+| `MCHost-Windows.bat` | PC com Windows 10 ou 11 |
 | `mcpanel-pc-install.sh` | PC com Ubuntu ou Debian |
 
 Baixe **somente daqui**. O APK é assinado com uma chave de teste pública, então um APK vindo de outro lugar pode ser falso.
@@ -27,6 +28,20 @@ Observações:
 - O app usa o mesmo identificador do Termux. Se você já tem o Termux instalado, o Android não deixa instalar os dois ao mesmo tempo.
 - Deixe o celular na tomada e tire a restrição de bateria do app, senão o Android pode fechar o servidor.
 - Celular esquenta: use `view-distance` baixo (6 a 8).
+
+## Instalar no Windows
+
+1. Baixe o `MCHost-Windows.bat` e dê dois cliques. Se o Windows mostrar "O Windows protegeu o computador", toque em **Mais informações** e **Executar assim mesmo**.
+2. Espere ele baixar o Python e copiar o painel (alguns minutos na primeira vez). Ele pergunta se o MCHost deve ligar junto com o Windows: responda S ou N.
+3. O painel abre no navegador, já logado. Na aba **Versões**, escolha o servidor e toque em **Iniciar**. O Java certo é baixado sozinho.
+
+- Use o atalho **MCHost** na área de trabalho para abrir e **Parar MCHost** para desligar (ele salva o mundo antes).
+- Se o Firewall perguntar, toque em **Permitir**, para quem está no mesmo Wi-Fi conseguir entrar.
+- Tudo fica em `%LOCALAPPDATA%\MCHost`, sem precisar de administrador. Para atualizar, rode o `.bat` novo: mundo, mods, backups e configurações ficam.
+
+## Usar no iPhone (controle remoto)
+
+O iPhone não consegue hospedar o servidor, mas pode controlá-lo. Abra o endereço do painel no **Safari**, toque em **Compartilhar** e em **Adicionar à Tela de Início**. O MCHost vira um ícone que abre em tela cheia. Funciona igual em outro Android ou no PC (Chrome ou Edge → **Instalar app**).
 
 ## Instalar no PC (Ubuntu / Debian)
 
