@@ -1,0 +1,38 @@
+name: Teste Windows
+on:
+  push:
+    branches: [teste-windows]
+  workflow_dispatch:
+jobs:
+  hospedar:
+    runs-on: windows-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalador (1 = hospedar, N = nao ligar com o Windows)
+        shell: cmd
+        run: (echo 1& echo N)| MCHost-Windows.bat
+      - name: Teste de ponta a ponta
+        shell: pwsh
+        run: '& "$env:LOCALAPPDATA\MCHost\python\python.exe" ci_win.py'
+      - name: Log do painel
+        if: always()
+        shell: pwsh
+        run: Get-Content "$env:LOCALAPPDATA\MCHost\mcpanel\data\painel.log" -Tail 60 -ErrorAction SilentlyContinue
+  controlar:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalador (2 = so controlar)
+        shell: cmd
+        run: (echo 2)| MCHost-Windows.bat
+      - name: Conferir que nao baixou nada pesado
+        shell: pwsh
+        run: |
+          $d = Join-Path $env:LOCALAPPDATA 'MCHost'
+          $ok = (Test-Path (Join-Path $d 'controle.html')) -and -not (Test-Path (Join-Path $d 'python')) -and -not (Test-Path (Join-Path $d 'mcpanel\app.py'))
+          $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'MCHost (controlar servidor).lnk'
+          Write-Host "controle.html e sem python: $ok ; atalho: $(Test-Path $lnk)"
+          Get-ChildItem $d | Select-Object Name, Length
+          if (-not $ok -or -not (Test-Path $lnk)) { Write-Host 'CICTL-FAIL'; exit 1 } else { Write-Host 'CICTL-OK' }
