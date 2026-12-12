@@ -39,6 +39,16 @@ Observações:
 - Se o Firewall perguntar, toque em **Permitir**, para quem está no mesmo Wi-Fi conseguir entrar.
 - Tudo fica em `%LOCALAPPDATA%\MCHost`, sem precisar de administrador. Para atualizar, rode o `.bat` novo: mundo, mods, backups e configurações ficam.
 
+## Só controlar um servidor (sem hospedar)
+
+Na primeira vez, o app do celular e o instalador do Windows perguntam se você quer **hospedar um servidor** ou **só controlar um servidor de outro aparelho**. No modo controle nada pesado é baixado: você coloca o endereço (ou lê o QR code) e entra com o código de 6 números.
+
+## Conectar outro aparelho (QR code ou código)
+
+No painel, em Configs → **Conectar outro aparelho**, aparece um QR code e um código de 6 números (valem 5 minutos e uma vez só). O outro aparelho lê o QR com a câmera, ou digita o código em "Entrar com código" na tela de login.
+
+Ao contrário também: em Configs → **Outros servidores**, o PC mostra um QR; o celular com o servidor lê com o botão **Ler QR code** e o painel do celular abre no PC já logado.
+
 ## Usar no iPhone (controle remoto)
 
 O iPhone não consegue hospedar o servidor, mas pode controlá-lo. Abra o endereço do painel no **Safari**, toque em **Compartilhar** e em **Adicionar à Tela de Início**. O MCHost vira um ícone que abre em tela cheia. Funciona igual em outro Android ou no PC (Chrome ou Edge → **Instalar app**).
@@ -61,6 +71,9 @@ Pode rodar de novo para atualizar: não apaga mundo, mods, backups nem configura
 - **Rede**: endereços da rede local e túneis do [playit.gg](https://playit.gg) para amigos de fora
 - **Bedrock**: instala e configura Geyser + Floodgate para quem joga no celular ou console
 - **Subusuários** com permissões, login por Discord e registro de **Atividade**
+- **Banco de dados**: cria bancos MySQL/MariaDB para plugins (LuckPerms, CoreProtect, Plan...) com usuário e senha prontos para copiar
+- **Modo 2**: abas em cima e cabeçalho grande com nome, IP, botões de energia e tempo ligado (escolha em Configs)
+- Aviso de **atualização disponível** com o arquivo certo para cada aparelho
 
 O painel roda um servidor por vez.
 

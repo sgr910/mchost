@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ler QR code</title>
+<style>
+body{margin:0;background:#0e1116;color:#d8dee9;font:15px/1.45 system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:16px;min-height:100vh;box-sizing:border-box}
+h2{margin:6px 0 4px;font-size:19px}
+p{color:#8591a3;text-align:center;margin:4px 0 14px;max-width:420px}
+video{width:100%;max-width:420px;border-radius:12px;background:#000}
+button{margin-top:14px;background:#232b38;color:#d8dee9;border:1px solid #262d38;padding:10px 22px;border-radius:8px;font:inherit}
+#msg{margin-top:10px;color:#f59e0b;text-align:center}
+</style></head><body>
+<h2>Ler QR code</h2>
+<p>No aparelho com o servidor: Configs → <b>Conectar outro aparelho</b>. Aponte a câmera para o QR code que aparece lá.</p>
+<video id="v" playsinline muted></video>
+<div id="msg"></div>
+<button onclick="sair()">Cancelar</button>
+<script>/*JSQR*/</script>
+<script>
+let stream=null,done=false,det=null;
+try{if('BarcodeDetector' in window)det=new BarcodeDetector({formats:['qr_code']})}catch(e){det=null}
+function sair(){parar();try{MCHostScan.cancel()}catch(e){}}
+function parar(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null}
+async function abrir(){
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false})}
+  catch(e){document.getElementById('msg').textContent='Sem acesso à câmera. Permita a câmera para o MCHost (Configurações do Android) ou digite o endereço.';return}
+  const v=document.getElementById('v');v.srcObject=stream;try{await v.play()}catch(e){}
+  const cv=document.createElement('canvas'),g=cv.getContext('2d',{willReadFrequently:true});
+  const tick=async()=>{
+    if(done||!stream)return;
+    if(v.readyState>=2){
+      let t='';
+      try{
+        if(det){const r=await det.detect(v);if(r&&r[0])t=r[0].rawValue||''}
+        else{const w=v.videoWidth,h=v.videoHeight,k=Math.min(1,640/Math.max(w,h));cv.width=w*k|0;cv.height=h*k|0;g.drawImage(v,0,0,cv.width,cv.height);
+          const r=jsQR(g.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height,{inversionAttempts:'dontInvert'});if(r)t=r.data}
+      }catch(e){}
+      if(t){done=true;parar();try{MCHostScan.found(t)}catch(e){location.href=t}return}
+    }
+    requestAnimationFrame(tick);
+  };
+  tick();
+}
+abrir();
+</script>
+</body></html>

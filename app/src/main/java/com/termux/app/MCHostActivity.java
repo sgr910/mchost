@@ -22,6 +22,8 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.URLUtil;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -46,8 +48,12 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.SecureRandom;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 /**
  * Tela unica do MCHost: Termux embutido + painel do servidor, tudo controlado por botoes.
@@ -59,7 +65,8 @@ public class MCHostActivity extends Activity {
     static final String PREFIX = "/data/data/com.termux/files/usr";
     static final String BASH = PREFIX + "/bin/bash";
     static final String DEFAULT_DIR = HOME + "/mcpanel";
-    static final int REQ_FILE = 42, REQ_PERM = 43;
+    static final int REQ_FILE = 42, REQ_PERM = 43, REQ_CAM = 44;
+    static final String SCAN_BASE = "http://127.0.0.1:8080/__mchost_scan";
 
     private WebView web;
     private TextView status;
@@ -72,12 +79,58 @@ public class MCHostActivity extends Activity {
     private boolean ready = false;      // pacote-base do Termux instalado
     private volatile boolean busy = false;
     private volatile boolean alive = true;
+    private PermissionRequest pendingCam;
+    private LinearLayout hostButtons, remoteBar;
+
+    private boolean remoteMode() {
+        return "remote".equals(prefs.getString("mode", ""));
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         prefs = getSharedPreferences("mchost", MODE_PRIVATE);
         buildUi();
+        String mode = prefs.getString("mode", "");
+        if (mode.isEmpty()) {
+            chooseMode();
+            return;
+        }
+        if (remoteMode()) {
+            startRemote();
+            return;
+        }
+        startHost();
+    }
+
+    /** Primeira abertura: hospedar aqui (baixa tudo) ou so controlar outro servidor (nao baixa nada). */
+    private void chooseMode() {
+        new AlertDialog.Builder(this)
+                .setTitle("Como você quer usar o MCHost?")
+                .setMessage("Hospedar: o servidor de Minecraft roda neste celular (baixa o Termux, o Python e o Java, alguns minutos).\n\n"
+                        + "Só controlar: abre o painel de um servidor que já roda em outro aparelho (PC ou outro celular). Não baixa nada.")
+                .setCancelable(false)
+                .setPositiveButton("Hospedar neste celular", (d, w) -> {
+                    prefs.edit().putString("mode", "host").apply();
+                    startHost();
+                })
+                .setNegativeButton("Só controlar outro servidor", (d, w) -> {
+                    prefs.edit().putString("mode", "remote").apply();
+                    startRemote();
+                })
+                .show();
+    }
+
+    private boolean hostStarted = false;
+
+    private void startHost() {
+        hostButtons.setVisibility(View.VISIBLE);
+        remoteBar.setVisibility(View.GONE);
+        lastOk = false;
+        pageLoaded = false;
+        if (hostStarted) return;
+        hostStarted = true;
+        status.setVisibility(View.VISIBLE);
         if (Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_PERM);
@@ -85,6 +138,131 @@ public class MCHostActivity extends Activity {
         startStatusLoop();
         // Primeira abertura: instala o pacote-base do Termux (mostra o progresso dele) e depois o painel.
         TermuxInstaller.setupBootstrapIfNeeded(this, this::afterBootstrap);
+    }
+
+    // ------------------------------------------------- modo "só controlar"
+    private void startRemote() {
+        hostButtons.setVisibility(View.GONE);
+        setupRow.setVisibility(View.GONE);
+        status.setVisibility(View.GONE);
+        remoteBar.setVisibility(View.VISIBLE);
+        String cur = prefs.getString("remote_url", "");
+        if (cur.isEmpty()) remoteChooser();
+        else web.loadUrl(cur);
+    }
+
+    private ArrayList<String[]> remotes() {
+        ArrayList<String[]> out = new ArrayList<>();
+        try {
+            JSONArray a = new JSONArray(prefs.getString("remotes", "[]"));
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.getJSONObject(i);
+                out.add(new String[]{o.optString("name"), o.optString("url")});
+            }
+        } catch (Exception ignored) { }
+        return out;
+    }
+
+    /** Guarda o servidor (so a origem, sem o #pair) e abre o link. */
+    private void connectTo(String link) {
+        Uri u = Uri.parse(link.trim());
+        if (u.getScheme() == null || !(u.getScheme().equals("http") || u.getScheme().equals("https")) || u.getHost() == null) {
+            toast("Endereço inválido. Ex.: 192.168.0.10:8080");
+            return;
+        }
+        String origin = u.getScheme() + "://" + u.getHost() + (u.getPort() > 0 ? ":" + u.getPort() : "") + "/";
+        try {
+            JSONArray a = new JSONArray();
+            a.put(new JSONObject().put("name", u.getHost()).put("url", origin));
+            for (String[] r : remotes()) if (!r[1].equals(origin) && a.length() < 10)
+                a.put(new JSONObject().put("name", r[0]).put("url", r[1]));
+            prefs.edit().putString("remotes", a.toString()).putString("remote_url", origin).apply();
+        } catch (Exception ignored) { }
+        web.loadUrl(link.trim());
+    }
+
+    private void remoteChooser() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(10), dp(20), 0);
+        TextView hint = new TextView(this);
+        hint.setText("No aparelho com o servidor: Configs → Conectar outro aparelho. Leia o QR code com o botão abaixo, "
+                + "ou digite o endereço que aparece lá e entre com o código de 6 números.");
+        box.addView(hint);
+        EditText addr = new EditText(this);
+        addr.setSingleLine(true);
+        addr.setHint("ex.: 192.168.0.10:8080");
+        box.addView(addr);
+        final AlertDialog[] holder = new AlertDialog[1];
+        for (String[] r : remotes()) {
+            Button bt = new Button(this);
+            bt.setAllCaps(false);
+            bt.setText("Abrir " + r[0] + "  (" + r[1] + ")");
+            final String url = r[1];
+            bt.setOnClickListener(v -> {
+                prefs.edit().putString("remote_url", url).apply();
+                web.loadUrl(url);
+                if (holder[0] != null) holder[0].dismiss();
+            });
+            box.addView(bt);
+        }
+        holder[0] = new AlertDialog.Builder(this)
+                .setTitle("Qual servidor controlar?")
+                .setView(box)
+                .setPositiveButton("Conectar", (d, w) -> {
+                    String t = addr.getText().toString().trim();
+                    if (t.isEmpty()) { remoteChooser(); return; }
+                    if (!t.startsWith("http")) t = "http://" + t;
+                    t = t.replaceAll("/+$", "");
+                    if (Uri.parse(t).getPort() < 0 && !t.startsWith("https")) t = t + ":8080";
+                    connectTo(t + "/");
+                })
+                .setNeutralButton("Ler QR code", (d, w) -> openScanner())
+                .setNegativeButton("Hospedar aqui", (d, w) -> switchToHost())
+                .show();
+    }
+
+    private void switchToHost() {
+        new AlertDialog.Builder(this)
+                .setTitle("Hospedar neste celular?")
+                .setMessage("Vai baixar o Termux, o Python e o Java (alguns minutos e algumas centenas de MB).")
+                .setPositiveButton("Hospedar", (d, w) -> {
+                    prefs.edit().putString("mode", "host").apply();
+                    remoteBar.setVisibility(View.GONE);
+                    web.loadUrl("about:blank");
+                    startHost();
+                })
+                .setNegativeButton("Cancelar", (d, w) -> { if (prefs.getString("remote_url", "").isEmpty()) remoteChooser(); })
+                .show();
+    }
+
+    /** Leitor de QR: pagina local (origem 127.0.0.1, conta como segura para a camera) com o jsQR. */
+    private void openScanner() {
+        try {
+            String html = new String(readAsset("mchost_scan.html"), "UTF-8")
+                    .replace("/*JSQR*/", new String(readAsset("jsqr.js"), "UTF-8"));
+            web.loadDataWithBaseURL(SCAN_BASE, html, "text/html", "UTF-8", null);
+        } catch (Exception e) {
+            toast("Não consegui abrir o leitor: " + e.getMessage());
+        }
+    }
+
+    /** Chamado pela pagina do leitor de QR. */
+    public class ScanBridge {
+        @JavascriptInterface
+        public void found(String text) {
+            ui.post(() -> {
+                String t = text == null ? "" : text.trim();
+                if (t.startsWith("http://") || t.startsWith("https://")) connectTo(t);
+                else if (t.startsWith("mchost-link:")) toast("Esse QR é para ligar um servidor a outro painel. Use \"Hospedar\" ou o painel do celular com servidor.");
+                else toast("Esse QR code não é do MCHost.");
+            });
+        }
+
+        @JavascriptInterface
+        public void cancel() {
+            ui.post(() -> { String cur = prefs.getString("remote_url", ""); if (cur.isEmpty()) remoteChooser(); else web.loadUrl(cur); });
+        }
     }
 
     private void afterBootstrap() {
@@ -111,6 +289,8 @@ public class MCHostActivity extends Activity {
         root.setBackgroundColor(0xFF0E1116);
 
         LinearLayout buttons = new LinearLayout(this);
+        hostButtons = buttons;
+        buttons.setVisibility(View.GONE);
         buttons.setOrientation(LinearLayout.HORIZONTAL);
         buttons.setPadding(dp(6), dp(30), dp(6), 0);
         buttons.addView(bar("▶ Iniciar", v -> startServer()));
@@ -121,17 +301,28 @@ public class MCHostActivity extends Activity {
         buttons.addView(more);
         root.addView(buttons);
 
+        remoteBar = new LinearLayout(this);
+        remoteBar.setOrientation(LinearLayout.HORIZONTAL);
+        remoteBar.setPadding(dp(6), dp(30), dp(6), 0);
+        remoteBar.setVisibility(View.GONE);
+        remoteBar.addView(bar("☰ Servidores", v -> remoteChooser()));
+        remoteBar.addView(bar("⟳", v -> { String c = prefs.getString("remote_url", ""); if (!c.isEmpty()) web.loadUrl(c); }));
+        remoteBar.addView(bar("Ler QR code", v -> openScanner()));
+        root.addView(remoteBar);
+
         status = new TextView(this);
         status.setTextColor(0xFF8591A3);
         status.setTextSize(12);
         status.setGravity(Gravity.CENTER);
         status.setPadding(0, dp(2), 0, dp(4));
         status.setText("verificando...");
+        status.setVisibility(View.GONE);
         root.addView(status);
 
         setupRow = new LinearLayout(this);
         setupRow.setOrientation(LinearLayout.HORIZONTAL);
         setupRow.setPadding(dp(6), 0, dp(6), dp(4));
+        setupRow.setVisibility(View.GONE);
         setupRow.addView(bar("Instalar / reparar", v -> installAll(false)));
         setupRow.addView(bar("Ver terminal", v -> openTerminal()));
         root.addView(setupRow);
@@ -148,6 +339,8 @@ public class MCHostActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        web.addJavascriptInterface(new ScanBridge(), "MCHostScan");
         CookieManager.getInstance().setAcceptCookie(true);
         web.setBackgroundColor(0xFF0E1116);
         web.setWebViewClient(new WebViewClient() {
@@ -159,8 +352,9 @@ public class MCHostActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, android.webkit.WebResourceRequest req) {
                 Uri u = req.getUrl();
-                Uri base = Uri.parse(prefs.getString("url", DEFAULT_URL));
+                Uri base = Uri.parse(remoteMode() ? prefs.getString("remote_url", DEFAULT_URL) : prefs.getString("url", DEFAULT_URL));
                 if (u.getHost() != null && u.getHost().equals(base.getHost())) return false;
+                if (u.getHost() != null && u.getHost().equals("127.0.0.1") && !remoteMode()) return false;
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW, u)); // links externos no navegador
                 } catch (Exception ignored) { }
@@ -168,6 +362,22 @@ public class MCHostActivity extends Activity {
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onPermissionRequest(PermissionRequest req) {
+                // camera so para paginas locais (painel deste celular ou o leitor de QR do app)
+                Uri o = req.getOrigin();
+                boolean local = o != null && ("127.0.0.1".equals(o.getHost()) || "localhost".equals(o.getHost()));
+                boolean wantsCam = false;
+                for (String r : req.getResources()) if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) wantsCam = true;
+                if (!local || !wantsCam) { req.deny(); return; }
+                if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                    req.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                } else {
+                    pendingCam = req;
+                    requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAM);
+                }
+            }
+
             @Override
             public boolean onShowFileChooser(WebView w, ValueCallback<Uri[]> cb, FileChooserParams params) {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
@@ -206,6 +416,7 @@ public class MCHostActivity extends Activity {
         m.getMenu().add(0, 5, 3, "Atualizar painel");
         m.getMenu().add(0, 6, 4, "Mostrar senha do painel");
         m.getMenu().add(0, 4, 5, "Ajuda");
+        m.getMenu().add(0, 7, 6, "Só controlar outro servidor");
         m.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
                 case 1: askIgnoreBattery(); break;
@@ -214,6 +425,11 @@ public class MCHostActivity extends Activity {
                 case 4: helpDialog(); break;
                 case 5: updatePanel(); break;
                 case 6: passwordDialog(); break;
+                case 7:
+                    prefs.edit().putString("mode", "remote").apply();
+                    toast("Modo controle. O servidor deste celular continua como está (pare antes, se quiser).");
+                    startRemote();
+                    break;
             }
             return true;
         });
@@ -266,7 +482,10 @@ public class MCHostActivity extends Activity {
     }
 
     private void autoLogin(int attempt) {
-        if (!alive || attempt > 10 || web == null) return;
+        if (!alive || attempt > 10 || web == null || remoteMode()) return;
+        String cur = web.getUrl();
+        if (cur == null || !(cur.startsWith("http://127.0.0.1:") || cur.startsWith("http://localhost:"))
+                || cur.startsWith(SCAN_BASE)) return; // a senha deste celular nunca vai para outro servidor
         String js = "(function(){var l=document.getElementById('login');"
                 + "if(l&&l.classList.contains('on')&&localStorage.getItem('noauto')!=='1'){document.getElementById('pw').value='" + panelPassword() + "';"
                 + "doLogin({preventDefault:function(){}});return 'tentou';}return l?'ok':'sem-painel';})()";
@@ -526,8 +745,13 @@ public class MCHostActivity extends Activity {
     private void startStatusLoop() {
         new Thread(() -> {
             while (alive) {
+                if (remoteMode()) {
+                    try { Thread.sleep(4000); } catch (InterruptedException e) { return; }
+                    continue;
+                }
                 boolean ok = ping(prefs.getString("url", DEFAULT_URL));
                 ui.post(() -> {
+                    if (remoteMode()) return;
                     if (setupRow != null) setupRow.setVisibility(ok ? View.GONE : View.VISIBLE);
                     if (status == null) return;
                     status.setText(ok ? "● painel online" : "○ painel offline — toque em Iniciar");
@@ -570,6 +794,21 @@ public class MCHostActivity extends Activity {
         } else {
             super.onActivityResult(req, res, data);
         }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        if (req == REQ_CAM && pendingCam != null) {
+            if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED)
+                pendingCam.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+            else {
+                pendingCam.deny();
+                toast("Sem a câmera não dá para ler o QR code. Digite o endereço e use o código.");
+            }
+            pendingCam = null;
+            return;
+        }
+        super.onRequestPermissionsResult(req, perms, res);
     }
 
     @Override
