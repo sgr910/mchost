@@ -14,11 +14,15 @@ def up():
         socket.create_connection(("127.0.0.1", 8080), 1).close(); return True
     except OSError:
         return False
+SRV = [""]
 def call(method, path, body=None, cookie=None, raw=False):
     global COOKIE
     data = json.dumps(body).encode() if body is not None else None
+    ck = COOKIE if cookie is None else cookie
+    if SRV[0] and cookie is None:
+        ck += "; srv=" + SRV[0]
     r = urllib.request.Request(URL + path, data=data, method=method,
-                               headers={"Content-Type": "application/json", "Cookie": COOKIE if cookie is None else cookie})
+                               headers={"Content-Type": "application/json", "Cookie": ck})
     try:
         with urllib.request.urlopen(r, timeout=120) as resp:
             sc = resp.headers.get("Set-Cookie")
@@ -31,6 +35,8 @@ def call(method, path, body=None, cookie=None, raw=False):
 POS = {}
 def log_since(name, n):
     st, j = call("GET", f"/api/log/{name}?since={n}")
+    if st != 200:
+        return n, []
     return j["n"], j["lines"]
 def wait_log(name, pat_ok, pats_bad, timeout):
     t0, seen = time.time(), []
@@ -93,6 +99,35 @@ check("vanilla ligou", good)
 call("POST", "/api/server/stop")
 good, _ = wait_log("server", "processo finalizado (codigo 0)", ["codigo 1", "forcando"], 120)
 check("vanilla parou salvando", good)
+print("== Dois servidores ligados ao mesmo tempo", flush=True)
+st, n = call("POST", "/api/servers", {"name": "Mundo 2"})
+check("cria o segundo servidor", st == 200 and n.get("port") == 25566, n)
+SID = n.get("id", "")
+SRV[0] = SID; POS["server"] = 0
+call("POST", "/api/config", {"ram_mb": 1024})
+call("POST", "/api/install", {"type": "vanilla", "version": "1.21.1", "mc": "1.21.1"})
+good, _ = wait_log("server", "instalacao concluida", ["ERRO na instalacao"], 600)
+check("vanilla no segundo servidor", good)
+call("POST", "/api/eula", {"accept": True})
+SRV[0] = ""
+st, _ = call("POST", "/api/server/start")
+SRV[0] = SID
+st2, _ = call("POST", "/api/server/start")
+good2, _ = wait_log("server", "Done (", ["processo finalizado"], 900)
+check("segundo servidor ligou", good2)
+SRV[0] = ""; POS["server"] = 0
+good1 = False
+for _ in range(300):
+    st, L = call("GET", "/api/servers")
+    if all(x.get("server") for x in L["servers"]) and len(L["servers"]) == 2:
+        good1 = True; break
+    time.sleep(3)
+time.sleep(25)
+st, L = call("GET", "/api/servers")
+print("   ", [(x["name"], x.get("server"), x.get("port"), x.get("ram_mb")) for x in L["servers"]], flush=True)
+check("os dois ONLINE ao mesmo tempo", good1 and all(x.get("server") for x in L["servers"]), L)
+out = subprocess.run(["netstat", "-ano"], capture_output=True, text=True).stdout
+check("portas 25565 e 25566 abertas", ":25565 " in out and ":25566 " in out)
 print("== Parar MCHost", flush=True)
 (PANEL / "data" / "quit").write_text("1")
 for _ in range(90):
