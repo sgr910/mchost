@@ -128,6 +128,71 @@ print("   ", [(x["name"], x.get("server"), x.get("port"), x.get("ram_mb")) for x
 check("os dois ONLINE ao mesmo tempo", good1 and all(x.get("server") for x in L["servers"]), L)
 out = subprocess.run(["netstat", "-ano"], capture_output=True, text=True).stdout
 check("portas 25565 e 25566 abertas", ":25565 " in out and ":25566 " in out)
+print("== Atualizar agora (o painel reinicia sozinho no Windows)", flush=True)
+import threading, http.server, tarfile, io, hashlib, re as _re
+(PANEL / "data" / "quit").write_text("1")
+for _ in range(120):
+    if not up(): break
+    time.sleep(1)
+src = (PANEL / "app.py").read_text(encoding="utf-8")
+cur = _re.search(r'^PANEL_VERSION = "([^"]+)"', src, _re.M).group(1)
+buf = io.BytesIO()
+with tarfile.open(fileobj=buf, mode="w:gz") as tf:
+    for f in PANEL.iterdir():
+        if f.name in ("data", "server", "servers", "backups", "bin", "mariadb", "janela", "__pycache__"): continue
+        if f.name == "app.py":
+            b = src.replace(f'PANEL_VERSION = "{cur}"', 'PANEL_VERSION = "2099-01-01"').encode()
+            ti = tarfile.TarInfo("mcpanel/app.py"); ti.size = len(b); tf.addfile(ti, io.BytesIO(b))
+        else:
+            tf.add(str(f), arcname="mcpanel/" + f.name)
+PACK = buf.getvalue()
+REL = [{"tag_name": "v2099-01-01", "name": "x", "draft": False, "html_url": "http://x", "body": "",
+        "assets": [{"name": "mcpanel.pack", "browser_download_url": "http://127.0.0.1:8199/mcpanel.pack", "digest": "sha256:" + hashlib.sha256(PACK).hexdigest()}]}]
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(s):
+        b = json.dumps(REL).encode() if s.path.startswith("/rel") else PACK
+        s.send_response(200); s.send_header("Content-Length", str(len(b))); s.end_headers(); s.wfile.write(b)
+    def log_message(s, *a): pass
+threading.Thread(target=http.server.ThreadingHTTPServer(("127.0.0.1", 8199), H).serve_forever, daemon=True).start()
+pyw = str(Path(sys.executable).with_name("pythonw.exe"))
+lf = open(PANEL / "data" / "painel.log", "a")
+subprocess.Popen([pyw, str(PANEL / "app.py")], cwd=str(PANEL), env=dict(os.environ, MCH_UPDATE_API="http://127.0.0.1:8199/rel"),
+                 stdout=lf, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                 creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW)
+for _ in range(60):
+    if up(): break
+    time.sleep(1)
+COOKIE = ""
+st, _ = call("POST", "/login", {"password": pw})
+SRV[0] = ""
+st, _ = call("POST", "/api/server/start")
+time.sleep(5)
+for _ in range(30):
+    SRV[0] = SID
+    st, _ = call("POST", "/api/server/start")
+    SRV[0] = ""
+    if st == 200: break
+    time.sleep(3)
+time.sleep(40)
+st, L = call("GET", "/api/servers")
+print("   antes:", [(x["name"], x.get("server")) for x in L["servers"]], flush=True)
+st, s0 = call("GET", "/api/status")
+st, r = call("POST", "/api/panel/update/apply", {})
+check("atualizar agora (Windows)", st == 200 and r.get("version") == "2099-01-01", (st, r))
+back = False
+for _ in range(240):
+    time.sleep(1)
+    try:
+        st, s1 = call("GET", "/api/status")
+        if st == 200 and s1.get("panel_version") == "2099-01-01": back = True; break
+    except Exception:
+        pass
+check("painel voltou com a versao nova e logado (Windows)", back)
+for _ in range(120):
+    st, L = call("GET", "/api/servers")
+    if st == 200 and all(x.get("server") for x in L["servers"]): break
+    time.sleep(3)
+check("os dois servidores ligaram de novo sozinhos", st == 200 and all(x.get("server") for x in L["servers"]), L)
 print("== Parar MCHost", flush=True)
 (PANEL / "data" / "quit").write_text("1")
 for _ in range(90):
