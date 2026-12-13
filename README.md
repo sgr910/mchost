@@ -74,7 +74,7 @@ Pode rodar de novo para atualizar: não apaga mundo, mods, backups nem configura
 - **Subusuários** com permissões, login por Discord e registro de **Atividade**
 - **Banco de dados**: cria bancos MySQL/MariaDB para plugins (LuckPerms, CoreProtect, Plan...) com usuário e senha prontos para copiar
 - **Bots do Discord, Python, Node.js e sites**: em "Novo servidor" escolha o tipo. Vem com exemplo pronto, instala sozinho o requirements.txt / package.json, guarda o token em variáveis escondidas e dá link público https grátis (ou domínio próprio pelo Cloudflare) para sites
-- **Conexão direta (sem playit)**: o painel abre a porta no roteador sozinho (UPnP), avisa se a internet usa CGNAT, testa de fora e dá um nome grátis do DuckDNS que acompanha o IP
+- **Conexão direta (sem playit)**: o painel abre a porta no roteador sozinho (UPnP), avisa se a internet usa CGNAT, entra por IPv6 (libera o firewall IPv6 do roteador), testa de fora e dá um nome grátis do DuckDNS que acompanha o IP
 - **Domínio próprio no Minecraft**: a aba Rede monta o registro SRV com o endereço do playit ou do DuckDNS
 - **Vários servidores** ligados ao mesmo tempo, cada um na sua porta (25565, 25566...), com lista de servidores e subusuários por servidor
 - **Modo 2**: cabeçalho grande com nome, IP, botões de energia e tempo ligado; abas Console, Arquivos, Propriedades, Backups e Configurações (o resto em cartões). Escolha em Configs → Aparência
