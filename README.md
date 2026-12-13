@@ -72,7 +72,9 @@ Pode rodar de novo para atualizar: não apaga mundo, mods, backups nem configura
 - **Bedrock**: instala e configura Geyser + Floodgate para quem joga no celular ou console
 - **Subusuários** com permissões, login por Discord e registro de **Atividade**
 - **Banco de dados**: cria bancos MySQL/MariaDB para plugins (LuckPerms, CoreProtect, Plan...) com usuário e senha prontos para copiar
-- **Modo 2**: abas em cima e cabeçalho grande com nome, IP, botões de energia e tempo ligado (escolha em Configs)
+- **Vários servidores** ligados ao mesmo tempo, cada um na sua porta (25565, 25566...), com lista de servidores e subusuários por servidor
+- **Modo 2**: cabeçalho grande com nome, IP, botões de energia e tempo ligado; abas Console, Arquivos, Propriedades, Backups e Configurações (o resto em cartões). Escolha em Configs → Aparência
+- Clique com o **botão direito** (ou segure o dedo) num arquivo para abrir o menu
 - Aviso de **atualização disponível** com o arquivo certo para cada aparelho
 
 O painel roda um servidor por vez.
