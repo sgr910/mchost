@@ -72,6 +72,8 @@ Pode rodar de novo para atualizar: não apaga mundo, mods, backups nem configura
 - **Bedrock**: instala e configura Geyser + Floodgate para quem joga no celular ou console
 - **Subusuários** com permissões, login por Discord e registro de **Atividade**
 - **Banco de dados**: cria bancos MySQL/MariaDB para plugins (LuckPerms, CoreProtect, Plan...) com usuário e senha prontos para copiar
+- **Bots do Discord, Python, Node.js e sites**: em "Novo servidor" escolha o tipo. Vem com exemplo pronto, instala sozinho o requirements.txt / package.json, guarda o token em variáveis escondidas e dá link público https grátis (ou domínio próprio pelo Cloudflare) para sites
+- **Domínio próprio no Minecraft**: a aba Rede monta o registro SRV com o endereço do playit
 - **Vários servidores** ligados ao mesmo tempo, cada um na sua porta (25565, 25566...), com lista de servidores e subusuários por servidor
 - **Modo 2**: cabeçalho grande com nome, IP, botões de energia e tempo ligado; abas Console, Arquivos, Propriedades, Backups e Configurações (o resto em cartões). Escolha em Configs → Aparência
 - Clique com o **botão direito** (ou segure o dedo) num arquivo para abrir o menu
