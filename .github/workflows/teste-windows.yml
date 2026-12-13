@@ -12,6 +12,14 @@ jobs:
       - name: Instalador (1 = hospedar, N = nao ligar com o Windows)
         shell: cmd
         run: (echo 1& echo N)| MCHost-Windows.bat
+      - name: Janela propria (Edge em modo app)
+        shell: pwsh
+        run: |
+          Start-Sleep 5
+          $p = Get-CimInstance Win32_Process -Filter "Name='msedge.exe' or Name='chrome.exe'" | Where-Object { $_.CommandLine -match '--app=http://127.0.0.1:8080/' }
+          $p | Select-Object -First 1 | ForEach-Object { Write-Host ($_.CommandLine -replace '#pw=[^ "]+', '#pw=***') }
+          if ($p) { Write-Host 'JANELA-OK' } else { Write-Host 'JANELA-FAIL'; exit 1 }
+          if (-not (Test-Path (Join-Path $env:LOCALAPPDATA 'MCHost\janela'))) { Write-Host 'PERFIL-FAIL'; exit 1 }
       - name: Teste de ponta a ponta
         shell: pwsh
         run: '& "$env:LOCALAPPDATA\MCHost\python\python.exe" ci_win.py'
@@ -35,4 +43,8 @@ jobs:
           $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'MCHost (controlar servidor).lnk'
           Write-Host "controle.html e sem python: $ok ; atalho: $(Test-Path $lnk)"
           Get-ChildItem $d | Select-Object Name, Length
-          if (-not $ok -or -not (Test-Path $lnk)) { Write-Host 'CICTL-FAIL'; exit 1 } else { Write-Host 'CICTL-OK' }
+          $sc = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+          Write-Host "atalho: $($sc.TargetPath) $($sc.Arguments)"
+          Start-Sleep 4
+          $p = Get-CimInstance Win32_Process -Filter "Name='msedge.exe' or Name='chrome.exe'" | Where-Object { $_.CommandLine -match '--app=file:' }
+          if (-not $ok -or -not (Test-Path $lnk) -or $sc.Arguments -notmatch '--app=file:' -or -not $p) { Write-Host 'CICTL-FAIL'; exit 1 } else { Write-Host 'CICTL-OK' }
