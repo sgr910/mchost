@@ -193,6 +193,27 @@ for _ in range(120):
     if st == 200 and all(x.get("server") for x in L["servers"]): break
     time.sleep(3)
 check("os dois servidores ligaram de novo sozinhos", st == 200 and all(x.get("server") for x in L["servers"]), L)
+print("== Bots e site no Windows", flush=True)
+def app_case(kind, name, wait_pat, t=600):
+    SRV[0] = ""
+    st, n = call("POST", "/api/servers", {"name": name, "kind": kind})
+    sid = n.get("id", ""); SRV[0] = sid; POS["server"] = 0
+    if kind.startswith("discord"):
+        call("POST", "/api/app", {"env": {"DISCORD_TOKEN": "token.falso.windows"}})
+    call("POST", "/api/server/start")
+    good, seen = wait_log("server", wait_pat, ["nao deu para preparar"], t)
+    SRV[0] = ""
+    return sid, good, seen
+sid, good, seen = app_case("discord-python", "Bot Py", "o programa terminou", 900)
+check("bot Python: pip instalado e discord.py rodou (token falso)", good and any("Improper token" in x or "LoginFailure" in x for x in seen), seen[-8:])
+sid, good, seen = app_case("discord-node", "Bot JS", "o programa terminou", 900)
+check("bot Node: Node.js baixado, npm install e bot rodou (token falso)", good and any("TokenInvalid" in x or "invalid token" in x.lower() for x in seen), seen[-8:])
+sid, good, seen = app_case("site", "Site", "site no ar", 120)
+try:
+    html = urllib.request.urlopen("http://127.0.0.1:8081/", timeout=10).read().decode()
+except Exception as e:
+    html = str(e)
+check("site no ar no Windows", good and "Meu site" in html, (seen[-4:], html[:200]))
 print("== Parar MCHost", flush=True)
 (PANEL / "data" / "quit").write_text("1")
 for _ in range(90):
@@ -201,6 +222,6 @@ for _ in range(90):
 check("painel desligou", not up())
 time.sleep(3)
 out = subprocess.run(["tasklist"], capture_output=True, text=True).stdout.lower()
-check("nada sobrando (java/mariadbd)", "java.exe" not in out and "mariadbd.exe" not in out, [l for l in out.splitlines() if "java" in l or "mariadb" in l])
+check("nada sobrando (java/mariadbd/node)", "java.exe" not in out and "mariadbd.exe" not in out and "node.exe" not in out, [l for l in out.splitlines() if "java" in l or "mariadb" in l])
 print("CIWIN-OK" if ok else "CIWIN-FAIL", flush=True)
 sys.exit(0 if ok else 1)
