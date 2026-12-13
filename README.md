@@ -65,6 +65,7 @@ Pode rodar de novo para atualizar: não apaga mundo, mods, backups nem configura
 
 - **Console** com gráficos de CPU e RAM, e botões Iniciar / Reiniciar / Parar
 - **Versões**: Vanilla, Paper, Purpur, Leaves, Spigot, Fabric, Forge e NeoForge, com lista de versões e builds
+- **Jar personalizado**: envie qualquer .jar de servidor (Paper, Purpur, Spigot, Fabric, Mohist, Velocity, instalador do Forge/NeoForge...) e o painel descobre o que é, a versão do Minecraft e o Java certo. Se só tem um jar na pasta, é só clicar em Iniciar
 - **Mods / Plugins**, **Arquivos** (editor, copiar, mover, zip) e **Propriedades** do servidor
 - **Jogadores**: whitelist, ban, kick, op
 - **Backups** manuais e agendados, e **Agendamentos** de tarefas
