@@ -641,11 +641,21 @@ public class MCHostActivity extends Activity {
         }
     }
 
+    /** Extrai o painel do app, mas nunca por cima de um painel mais novo (atualizado pelo proprio painel). */
+    static final String EXTRACT_NEWER =
+            "T=$(mktemp -d)\ntar xz -C \"$T\"\n"
+            + "nv=$(grep -m1 '^PANEL_VERSION' \"$T/mcpanel/app.py\" | cut -d'\"' -f2)\n"
+            + "ov=$(grep -m1 '^PANEL_VERSION' ~/mcpanel/app.py 2>/dev/null | cut -d'\"' -f2 || true)\n"
+            + "if [ -z \"$ov\" ] || [ \"$(printf '%s\\n%s\\n' \"$ov\" \"$nv\" | sort -V | tail -n1)\" = \"$nv\" ]; then\n"
+            + "  mkdir -p ~/mcpanel && cp -r \"$T/mcpanel/.\" ~/mcpanel/\n"
+            + "else\n  echo \"O painel instalado ($ov) e mais novo que o do app ($nv): mantido.\"\nfi\n"
+            + "rm -rf \"$T\"\n";
+
     /** Instala Python, Java e o painel embutido. Com thenStart, liga o painel ao terminar. */
     private void installAll(boolean thenStart) {
         try {
             byte[] pack = readAsset("mcpanel.pack");
-            String script = "set -e\ncd ~\ntar xz -C ~\n"
+            String script = "set -e\ncd ~\n" + EXTRACT_NEWER
                     + "bash ~/mcpanel/termux/install.sh\n"
                     + "echo\necho '=== Tudo pronto! ==='\n";
             runLive("Instalando (alguns minutos)", script, pack, thenStart ? this::startServer : null);
@@ -658,7 +668,7 @@ public class MCHostActivity extends Activity {
     private void updatePanel() {
         try {
             byte[] pack = readAsset("mcpanel.pack");
-            String script = "set -e\ncd ~\ntar xz -C ~\nchmod +x ~/mcpanel/termux/*.sh\n"
+            String script = "set -e\ncd ~\n" + EXTRACT_NEWER + "chmod +x ~/mcpanel/termux/*.sh\n"
                     + "echo '=== Painel atualizado. Pare e inicie o servidor para valer. ==='\n";
             runLive("Atualizando o painel", script, pack, null);
         } catch (Exception e) {

@@ -75,7 +75,8 @@ Pode rodar de novo para atualizar: não apaga mundo, mods, backups nem configura
 - **Vários servidores** ligados ao mesmo tempo, cada um na sua porta (25565, 25566...), com lista de servidores e subusuários por servidor
 - **Modo 2**: cabeçalho grande com nome, IP, botões de energia e tempo ligado; abas Console, Arquivos, Propriedades, Backups e Configurações (o resto em cartões). Escolha em Configs → Aparência
 - Clique com o **botão direito** (ou segure o dedo) num arquivo para abrir o menu
-- Aviso de **atualização disponível** com o arquivo certo para cada aparelho
+- **Atualizar agora**: quando sai versão nova, o painel baixa sozinho e reinicia (os servidores ligados voltam sozinhos)
+- Aviso de **porta em uso** antes de ligar (outro servidor do MCHost ou outro programa)
 
 O painel roda um servidor por vez.
 
